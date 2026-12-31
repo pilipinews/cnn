@@ -2,17 +2,15 @@
 
 namespace Pilipinews\Website\Cnn;
 
-use Pilipinews\Common\Client;
-use Pilipinews\Common\Crawler as DomCrawler;
-use Pilipinews\Common\Interfaces\CrawlerInterface;
+use Pilipinews\Common\Parser;
+use Pilipinews\Common\AbstractCrawler;
 
 /**
- * CNN Philippines Crawler
- *
  * @package Pilipinews
- * @author  Rougin Gutib <rougingutib@gmail.com>
+ *
+ * @author Rougin Gutib <rougingutib@gmail.com>
  */
-class Crawler implements CrawlerInterface
+class Crawler extends AbstractCrawler
 {
     /**
      * Returns an array of articles to scrape.
@@ -23,37 +21,24 @@ class Crawler implements CrawlerInterface
     {
         $base = 'https://cnnphilippines.com';
 
-        $response = Client::request($base);
+        $response = $this->request($base);
 
-        $callback = function (DomCrawler $node) use ($base)
+        $callback = function ($node) use ($base)
         {
-            return $base . $node->filter('a')->attr('href');
+            /** @var \Symfony\Component\DomCrawler\Crawler $node */
+            $link = $node->filter('a')->attr('href');
+
+            return $base . $link;
         };
 
-        $crawler = new DomCrawler((string) $response);
+        $dom = Parser::newDom($response);
 
-        $news = $crawler->filter('.cbwidget-list > li');
+        $news = $dom->filter('.cbwidget-list > li');
 
-        $news = $this->verify($news->each($callback));
+        $links = $news->each($callback);
 
-        return array_reverse((array) $news);
-    }
+        $news = $this->getLinks($links, '/news/');
 
-    /**
-     * Returns the allowed article URLs to scrape.
-     *
-     * @param  string[] $items
-     * @return string[]
-     */
-    protected function verify($items)
-    {
-        $callback = function ($link)
-        {
-            return strpos($link, '/news/') !== false ? $link : null;
-        };
-
-        $items = array_map($callback, (array) $items);
-
-        return array_values(array_filter($items));
+        return array_reverse($news);
     }
 }

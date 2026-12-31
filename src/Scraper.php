@@ -3,23 +3,20 @@
 namespace Pilipinews\Website\Cnn;
 
 use Pilipinews\Common\Article;
-use Pilipinews\Common\Client;
-use Pilipinews\Common\Crawler as DomCrawler;
-use Pilipinews\Common\Interfaces\ScraperInterface;
-use Pilipinews\Common\Scraper as AbstractScraper;
+use Pilipinews\Common\ScraperInterface;
+use Pilipinews\Common\AbstractScraper;
 
 /**
- * CNN Philippines Scraper
- *
  * @package Pilipinews
- * @author  Rougin Gutib <rougingutib@gmail.com>
+ *
+ * @author Rougin Gutib <rougingutib@gmail.com>
  */
 class Scraper extends AbstractScraper implements ScraperInterface
 {
     /**
      * @var string[]
      */
-    protected $removables = array('p > script', '.flourish-credit');
+    protected $removables = array('script', '.flourish-credit');
 
     /**
      * @var string[]
@@ -35,27 +32,33 @@ class Scraper extends AbstractScraper implements ScraperInterface
     /**
      * Returns the contents of an article.
      *
-     * @param  string $link
+     * @param string $link
+     *
      * @return \Pilipinews\Common\Article
      */
     public function scrape($link)
     {
-        $this->prepare((string) $link);
+        $this->load($link);
 
-        $title = $this->title('.title');
+        $title = $this->getTitle('.title');
 
-        $body = $this->body('.article-maincontent-p');
+        $this->remove($this->removables);
+
+        $needle = '.article-maincontent-p';
+
+        $body = $this->getBody($needle);
 
         $body = $this->image($body);
 
-        $body = $this->video($this->tweet($body));
+        $body = $this->video($this->getTweet($body));
 
-        $html = $this->html($body, $this->reload);
+        $html = $this->toText($body, $this->reload);
 
         $search = '/pic.twitter.com\/(.*)- CNN/i';
 
-        $replace = (string) 'pic.twitter.com/$1 - CNN';
+        $replace = 'pic.twitter.com/$1 - CNN';
 
+        /** @var string $html */
         $html = preg_replace($search, $replace, $html);
 
         return new Article($title, $html, $link);
@@ -64,47 +67,71 @@ class Scraper extends AbstractScraper implements ScraperInterface
     /**
      * Converts image elements into a readable string.
      *
-     * @param  \Symfony\Component\DomCrawler\Crawler $crawler
+     * @param \Symfony\Component\DomCrawler\Crawler $dom
+     *
      * @return \Symfony\Component\DomCrawler\Crawler
      */
-    protected function image(DomCrawler $crawler)
+    protected function image($dom)
     {
-        $callback = function (DomCrawler $crawler, $html)
+        $callback = function ($dom, $html)
         {
+            /** @var \Symfony\Component\DomCrawler\Crawler $dom */
             $base = 'https://cnnphilippines.com';
 
-            $link = $crawler->filter('img')->attr('src');
+            /** @var string $link */
+            $link = $dom->filter('img')->attr('src');
 
-            $caption = $crawler->filter('.picture-caption');
+            if (strpos($link, 'http') !== 0)
+            {
+                $link = $base . $link;
+            }
+
+            $caption = $dom->filter('.picture-caption');
 
             if ($text = $caption->first()->text())
             {
                 $text = ' - ' . $text;
             }
 
-            return '<p>PHOTO: ' . $base . $link . $text . '</p>';
+            return '<p>PHOTO: ' . $link . $text . '</p>';
         };
 
-        return $this->replace($crawler, '.img-container.picture', $callback);
+        $needle = '.img-container.picture';
+
+        return $this->replace($dom, $needle, $callback);
     }
 
     /**
      * Converts video elements to readable string.
      *
-     * @param  \Pilipinews\Common\Crawler $crawler
-     * @return \Pilipinews\Common\Crawler
+     * @param \Symfony\Component\DomCrawler\Crawler $dom
+     *
+     * @return \Symfony\Component\DomCrawler\Crawler
      */
-    protected function video(DomCrawler $crawler)
+    protected function video($dom)
     {
-        $callback = function (DomCrawler $crawler)
+        $callback = function ($dom)
         {
-            $embed = strpos($link = $crawler->attr('src'), 'embed');
+            /** @var \Symfony\Component\DomCrawler\Crawler $dom */
+            /** @var string $link */
+            $link = $dom->attr('src');
 
-            $type = $embed !== false ? 'EMBED' : 'VIDEO';
+            $embed = strpos($link, 'embed');
 
-            return '<p>' . $type . ': ' . $link . '</p><br><br><br>';
+            $type = 'VIDEO';
+
+            if ($embed !== false)
+            {
+                $type = 'EMBED';
+            }
+
+            $text = '<p>' . $type . ': ' . $link;
+
+            return $text . '</p><br><br><br>';
         };
 
-        return $this->replace($crawler, 'p > iframe', $callback);
+        $needle = 'p > iframe';
+
+        return $this->replace($dom, $needle, $callback);
     }
 }
