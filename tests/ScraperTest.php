@@ -2,96 +2,47 @@
 
 namespace Pilipinews\Website\Cnn;
 
+use Pilipinews\Website\Cnn\Fixture\Scraper;
+
 /**
- * Scraper Test
- *
  * @package Pilipinews
- * @author  Rougin Gutib <rougingutib@gmail.com>
+ *
+ * @author Rougin Gutib <rougingutib@gmail.com>
  */
-class ScraperTest extends \PHPUnit_Framework_TestCase
+class ScraperTest extends Testcase
 {
     /**
-     * @var string
+     * @var \Pilipinews\Website\Cnn\Fixture\Scraper
      */
-    protected $link = 'https://cnnphilippines.com/news/';
+    protected $self;
 
     /**
-     * @var \Pilipinews\Common\Interfaces\ScraperInterface
-     */
-    protected $scraper;
-
-    /**
-     * Sets up the scraper instance.
+     * Initializes the scraper instance.
      *
      * @return void
      */
-    public function setUp()
+    protected function doSetUp()
     {
-        $this->scraper = new Scraper;
+        $this->self = new Scraper;
     }
 
     /**
-     * Returns an array of content with their URLs.
-     *
-     * @return string[][]
+     * @return void
      */
-    public function items()
+    public function test_passed_if_article_is_scraped()
     {
-        list($items, $regex) = array(array(), "/[\r\n]+/");
+        $actual = $this->self->scrape('https://cnnphilippines.com/news/2020/01/01/hello-world.html')->getPost();
 
-        $files = (array) glob(__DIR__ . '/Articles/*.txt');
+        $this->assertTrue(strpos($actual, 'HELLO WORLD') !== false);
 
-        foreach ((array) $files as $file)
-        {
-            $text = file_get_contents((string) $file);
+        $this->assertTrue(strpos($actual, 'PHOTO: https://cnnphilippines.com/images/a.jpg - A caption') !== false);
 
-            $url = $this->link((string) $file);
+        $this->assertTrue(strpos($actual, 'TWEET: tweet text') !== false);
 
-            $expected = preg_replace($regex, "\n", $text);
+        $this->assertTrue(strpos($actual, 'EMBED: https://www.youtube.com/embed/xyz') !== false);
 
-            $items[] = array($expected, (string) $url);
-        }
+        $this->assertTrue(strpos($actual, 'VIDEO: https://player.com/v/123') !== false);
 
-        return (array) $items;
-    }
-
-    /**
-     * Tests ScraperInterface::scrape.
-     *
-     * @dataProvider items
-     * @param        string $expected
-     * @param        string $url
-     * @return       void
-     */
-    public function testScrapeMethod($expected, $url)
-    {
-        $article = $this->scraper->scrape((string) $url);
-
-        $post = (string) $article->post();
-
-        $result = preg_replace("/[\r\n]+/", "\n", $post);
-
-        $this->assertEquals($expected, (string) $result);
-    }
-
-    /**
-     * Converts the filename into a valid URL.
-     *
-     * @param  string $filename
-     * @return string
-     */
-    protected function link($filename)
-    {
-        $name = basename($filename);
-
-        $name = str_replace('.txt', '', $name);
-
-        $date = substr($name, 0, 8);
-
-        $new = date('Y/m/d/', strtotime($date));
-
-        $url = str_replace($date . '-', $new, $name);
-
-        return $this->link . $url . '.html';
+        $this->assertTrue(strpos($actual, 'Body text.') !== false);
     }
 }

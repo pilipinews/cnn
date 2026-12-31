@@ -2,25 +2,42 @@
 
 namespace Pilipinews\Website\Cnn;
 
+use Pilipinews\Website\Cnn\Fixture\Crawler;
+
 /**
- * Crawler Test
- *
  * @package Pilipinews
- * @author  Rougin Gutib <rougingutib@gmail.com>
+ *
+ * @author Rougin Gutib <rougingutib@gmail.com>
  */
-class CrawlerTest extends \PHPUnit_Framework_TestCase
+class CrawlerTest extends Testcase
 {
     /**
-     * Tests CrawlerInterface::crawl.
+     * @var \Pilipinews\Website\Cnn\Fixture\Crawler
+     */
+    protected $self;
+
+    /**
+     * Initializes the crawler instance.
      *
      * @return void
      */
-    public function testCrawlMethod()
+    protected function doSetUp()
     {
-        $crawler = new Crawler;
+        $this->self = new Crawler;
+    }
 
-        $items = $crawler->crawl();
+    /**
+     * @return void
+     */
+    public function test_passed_if_links_are_crawled()
+    {
+        $expect = array(
+            'https://cnnphilippines.com/news/2',
+            'https://cnnphilippines.com/news/1',
+        );
 
-        $this->assertTrue(true);
+        $actual = $this->self->crawl();
+
+        $this->assertEquals($expect, $actual);
     }
 }
